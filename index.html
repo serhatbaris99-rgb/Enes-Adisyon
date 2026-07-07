@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enes Adisyon & Gelir-Gider Sistemi</title>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #121212; color: white; padding: 20px; text-align: center; }
+        .container { max-width: 600px; margin: auto; background: #1e1e1e; padding: 20px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.5); }
+        h2 { color: #4CAF50; }
+        input, select, button { width: 90%; padding: 10px; margin: 10px 0; border-radius: 5px; border: none; font-size: 16px; box-sizing: border-box; }
+        input, select { background: #333; color: white; }
+        button { background: #4CAF50; color: white; font-weight: bold; cursor: pointer; }
+        button:hover { background: #45a049; }
+        .liste { text-align: left; margin-top: 20px; background: #292929; padding: 10px; border-radius: 5px; max-height: 300px; overflow-y: auto; }
+        .islem { display: flex; justify-content: space-between; align-items: center; padding: 8px; border-bottom: 1px solid #444; }
+        .Gelir { color: #4CAF50; font-weight: bold; }
+        .Gider { color: #f44336; font-weight: bold; }
+        .toplam { font-size: 22px; font-weight: bold; margin-top: 15px; color: #ff9800; }
+        .btn-duzenle { background: #2196F3; color: white; padding: 5px 10px; border-radius: 3px; cursor: pointer; font-size: 12px; margin-left: 10px; }
+        .btn-duzenle:hover { background: #0b7dda; }
+        .form-grup { background: #252525; padding: 15px; border-radius: 8px; margin-bottom: 15px; border: 1px solid #333; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Enes Adisyon & Gelir-Gider</h2>
+    <div class="toplam">Toplam Kasa Bakiyesi: <span id="bakiye">0</span> TL</div>
+    
+    <hr style="border: 1px solid #333; margin: 20px 0;">
+
+    <div class="form-grup">
+        <h3 id="formBaslik" style="margin-top:0; color:#ff9800;">Yeni Adisyon / İşlem Ekle</h3>
+        <input type="hidden" id="duzenlenecekId">
+        <input type="text" id="aciklama" placeholder="Açıklama (Örn: Masa 3 Adisyonu)">
+        <input type="number" id="miktar" placeholder="Miktar (TL)">
+        
+        <select id="tur">
+            <option value="Gelir">Gelir (Adisyon +)</option>
+            <option value="Gider">Gider (-)</option>
+        </select>
+
+        <button id="kaydetButon" onclick="islemKaydet()">Kasaya İşle</button>
+        <button id="iptalButon" onclick="formuSifirla()" style="background:#555; display:none;">Düzenlemeyi İptal Et</button>
+    </div>
+
+    <h3>Geçmiş Adisyonlar ve İşlemler</h3>
+    <div class="liste" id="islemListesi">
+        </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getFirestore, collection, addDoc, onSnapshot, doc, updateDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+    // Yeni Gönderdiğin adisyon-enes Projesinin Şifreleri:
+    const firebaseConfig = {
+        apiKey: "AIzaSyCdeoUnGRX4sCvHlFLyjm8-KZI3Pn7vI8M",
+        authDomain: "adisyon-enes.firebaseapp.com",
+        projectId: "adisyon-enes",
+        storageBucket: "adisyon-enes.firebasestorage.app",
+        messagingSenderId: "315615099707",
+        appId: "1:315615099707:web:1a8f9b509e5cb415e1151e",
+        measurementId: "G-JSE84BKPD7"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const islemlerRef = collection(db, "kasaIslemleri");
+
+    // Hem Ekleme Hem de Düzenleme Yapan Akıllı Fonksiyon
+    window.islemKaydet = async function() {
+        const id = document.getElementById("duzenlenecekId").value;
+        const aciklama = document.getElementById("aciklama").value;
+        const miktar = parseFloat(document.getElementById("miktar").value);
+        const tur = document.getElementById("tur").value;
+
+        if(!aciklama || !miktar) { alert("Lütfen tüm alanları doldurun!"); return; }
+
+        if(id === "") {
+            // EĞER ID BOŞSA: YENİ EKLEME YAPIYORUZ
+            try {
+                await addDoc(islemlerRef, {
+                    aciklama: aciklama,
+                    miktar: miktar,
+                    tur: tur,
+                    tarih: new Date().getTime()
+                });
+                formuSifirla();
+            } catch (error) {
+                alert("Firebase Hatası: " + error.message + "\nLütfen kuralları kontrol edin!");
+            }
+        } else {
+            // EĞER ID DOLUYSA: ADİSYON DÜZENLEME (GÜNCELLEME) YAPIYORUZ
+            try {
+                const docRef = doc(db, "kasaIslemleri", id);
+                await updateDoc(docRef, {
+                    aciklama: aciklama,
+                    miktar: miktar,
+                    tur: tur
+                });
+                formuSifirla();
+                alert("Adisyon başarıyla düzenlendi!");
+            } catch (error) {
+                alert("Düzenleme Hatası: " + error.message);
+            }
+        }
+    }
+
+    // Düzenle Butonuna Basınca Bilgileri Forma Dolduran Fonksiyon
+    window.duzenleModu ac = function(id, aciklama, miktar, tur) {
+        document.getElementById("duzenlenecekId").value = id;
+        document.getElementById("aciklama").value = aciklama;
+        document.getElementById("miktar").value = miktar;
+        document.getElementById("tur").value = tur;
+        
+        document.getElementById("formBaslik").innerText = "Adisyonu Düzenle";
+        document.getElementById("kaydetButon").innerText = "Değişiklikleri Kaydet";
+        document.getElementById("iptalButon").style.display = "block";
+        window.scrollTo(0,0); // Ekranı yukarı kaydırır kolaylık olsun diye
+    }
+
+    // Formu eski haline getiren temizlik fonksiyonu
+    window.formuSifirla = function() {
+        document.getElementById("duzenlenecekId").value = "";
+        document.getElementById("aciklama").value = "";
+        document.getElementById("miktar").value = "";
+        document.getElementById("tur").value = "Gelir";
+        
+        document.getElementById("formBaslik").innerText = "Yeni Adisyon / İşlem Ekle";
+        document.getElementById("kaydetButon").innerText = "Kasaya İşle";
+        document.getElementById("iptalButon").style.display = "none";
+    }
+
+    // Canlı Veri Listeleme
+    onSnapshot(islemlerRef, (snapshot) => {
+        const liste = document.getElementById("islemListesi");
+        const bakiyeEkrani = document.getElementById("bakiye");
+        liste.innerHTML = "";
+        let toplamBakiye = 0;
+
+        let docs = [];
+        snapshot.forEach(doc => {
+            docs.push({ id: doc.id, ...doc.data() });
+        });
+        docs.sort((a,b) => b.tarih - a.tarih);
+
+        docs.forEach(islem => {
+            if(islem.tur === "Gelir") {
+                toplamBakiye += islem.miktar;
+            } else {
+                toplamBakiye -= islem.miktar;
+            }
+
+            liste.innerHTML += `
+                <div class="islem">
+                    <div>
+                        <span>${islem.aciklama}</span> - 
+                        <span class="${islem.tur}">${islem.tur == 'Gelir' ? '+' : '-'}${islem.miktar} TL</span>
+                    </div>
+                    <button class="btn-duzenle" onclick="duzenleModu ac('${islem.id}', '${islem.aciklama}', ${islem.miktar}, '${islem.tur}')">Düzenle</button>
+                </div>
+            `;
+        });
+
+        bakiyeEkrani.innerText = toplamBakiye;
+    });
+</script>
+
+</body>
+</html>
